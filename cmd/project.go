@@ -43,6 +43,13 @@ var projectArchiveCmd = &cobra.Command{
 	Run:   ProjectArchive,
 }
 
+var projectDeleteCmd = &cobra.Command{
+	Use:   "delete [project_slug]",
+	Short: "Delete a project",
+	Args:  cobra.ExactArgs(1),
+	Run:   ProjectDelete,
+}
+
 func init() {
 	rootCmd.AddCommand(projectCmd)
 	projectCmd.AddCommand(proejectAddCmd)
@@ -50,4 +57,5 @@ func init() {
 	projectCmd.AddCommand(projectNextCmd)
 	projectCmd.AddCommand(projectPauseCmd)
 	projectCmd.AddCommand(projectArchiveCmd)
+	projectCmd.AddCommand(projectDeleteCmd)
 }

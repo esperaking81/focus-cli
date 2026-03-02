@@ -135,3 +135,25 @@ func ProjectArchive(cmd *cobra.Command, args []string) {
 
 	fmt.Println("✔︎", projectSlug, "→", newStatus)
 }
+
+func ProjectDelete(cmd *cobra.Command, args []string) {
+	projectSlug := args[0]
+
+	database := loadDb()
+
+	_, ok := database.Projects[projectSlug]
+	if !ok {
+		fmt.Println("Project not found:", projectSlug)
+		os.Exit(1)
+	}
+
+	delete(database.Projects, projectSlug)
+
+	err := db.Save(database)
+	if err != nil {
+		fmt.Println("Failed to save DB", err)
+		os.Exit(1)
+	}
+
+	fmt.Println("Project deleted:", projectSlug)
+}

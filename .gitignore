@@ -11,3 +11,4 @@ focus
 # IDE
 .idea/
 *.iml
+AGENTS.md

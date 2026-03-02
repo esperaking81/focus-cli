@@ -1,0 +1,13 @@
+# Binary
+focus
+
+# Go
+*.exe
+*.out
+
+# OS
+.DS_Store
+
+# IDE
+.idea/
+*.iml

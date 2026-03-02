@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 )
 
-type ProjectStatus string
-
 const (
 	DB_FILE_NAME = "db.json"
 )
@@ -19,11 +17,14 @@ const (
 	ProjectStatusPaused   ProjectStatus = "paused"
 )
 
+type ProjectStatus string
+
 type Project struct {
 	Name     string        `json:"name"`
 	Slug     string        `json:"slug"`
 	NextTask string        `json:"nextTask"`
 	Status   ProjectStatus `json:"status"`
+	Priority int           `json:"priority"`
 }
 
 type Today struct {
@@ -31,19 +32,17 @@ type Today struct {
 	Task      string `json:"task"`
 }
 
-type Week map[string]string
-
 type ProjectLog struct {
 	ProjectId string `json:"projectId"`
 	Task      string `json:"task"`
 	Date      string `json:"date"`
 	Status    string `json:"status"` // "done" or "skipped"
+	Reason    string `json:"reason"`
 }
 
 type DB struct {
 	Projects map[string]Project `json:"projects"`
 	Today    Today              `json:"today"`
-	Week     Week               `json:"week"`
 	History  []ProjectLog       `json:"history"`
 }
 

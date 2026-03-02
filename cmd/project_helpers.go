@@ -7,8 +7,35 @@ import (
 
 	"github.com/iancoleman/strcase"
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/manifoldco/promptui"
 	"github.com/spf13/cobra"
 )
+
+// commands
+func ProjectPriority(cmd *cobra.Command, args []string) error {
+	slug := args[0]
+
+	priority, err := cmd.Flags().GetInt("priority")
+	if err != nil {
+		return err
+	}
+
+	database := loadDb()
+
+	project, ok := database.Projects[slug]
+	if !ok {
+		return fmt.Errorf("project not found: %s", slug)
+	}
+
+	project.Priority = priority
+	database.Projects[slug] = project
+
+	db.Save(database)
+
+	fmt.Println("✔︎", slug, "→", priority)
+
+	return nil
+}
 
 func ProjectAdd(cmd *cobra.Command, args []string) {
 	projectName := args[0]
@@ -45,17 +72,7 @@ func ProjectAdd(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	fmt.Println("Project added successfully: ", slug)
-}
-
-func loadDb() db.DB {
-	database, err := db.Load()
-	if err != nil {
-		fmt.Println("Failed to load DB", err)
-		os.Exit(1)
-	}
-
-	return database
+	fmt.Println("✔︎ Project added successfully: ", slug)
 }
 
 func ProjectList(cmd *cobra.Command, args []string) {
@@ -65,33 +82,38 @@ func ProjectList(cmd *cobra.Command, args []string) {
 	// show a table with slug, status, nextTask
 	t := table.NewWriter()
 	t.SetOutputMirror(os.Stdout)
-	t.AppendHeader(table.Row{"SLUG", "NAME", "STATUS", "NEXT TASK"})
+	t.AppendHeader(table.Row{"SLUG", "PRIORITY", "NAME", "STATUS", "NEXT TASK"})
 	for key, value := range database.Projects {
-		Slug, Name, Status, NextTask := key, value.Name, value.Status, value.NextTask
-		t.AppendRow(table.Row{Slug, Name, Status, NextTask})
+		slug, priority, name, status, nextTask := key, value.Priority, value.Name, value.Status, value.NextTask
+		t.AppendRow(table.Row{slug, priority, name, status, nextTask})
 	}
 	t.Render()
 }
 
-func updateProjectStatus(slug string, status db.ProjectStatus) error {
-	database := loadDb()
-	project, ok := database.Projects[slug]
-	if !ok {
-		return fmt.Errorf("project not found: %s", slug)
-	}
-	project.Status = status
-	database.Projects[slug] = project
-	return db.Save(database)
-}
-
 func ProjectNext(cmd *cobra.Command, args []string) {
 	// retrieve project slug and task
-	projectSlug, task := args[0], args[1]
+	projectSlug := args[0]
+
+	var task string
+	if len(args) > 1 {
+		task = args[1]
+	} else {
+		prompt := promptui.Prompt{
+			Label: fmt.Sprintf("What's next for %s?", projectSlug),
+		}
+		result, err := prompt.Run()
+		if err != nil {
+			fmt.Println("❌ Error gettting focus task:", err)
+			return
+		}
+
+		task = result
+	}
 
 	// load DB
 	database := loadDb()
 
-	// find proejct in DB.projects
+	// find project in DB.projects
 	project, ok := database.Projects[projectSlug]
 	if !ok {
 		fmt.Println("Project not found.")
@@ -156,4 +178,18 @@ func ProjectDelete(cmd *cobra.Command, args []string) {
 	}
 
 	fmt.Println("Project deleted:", projectSlug)
+}
+
+// end commands
+
+// utility functions
+func updateProjectStatus(slug string, status db.ProjectStatus) error {
+	database := loadDb()
+	project, ok := database.Projects[slug]
+	if !ok {
+		return fmt.Errorf("project not found: %s", slug)
+	}
+	project.Status = status
+	database.Projects[slug] = project
+	return db.Save(database)
 }

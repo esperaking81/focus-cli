@@ -2,6 +2,9 @@ package main
 
 import "focus/cmd"
 
+var version = "dev"
+
 func main() {
-    cmd.Execute()
+	cmd.SetVersion(version)
+	cmd.Execute()
 }

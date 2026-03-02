@@ -16,65 +16,99 @@ var doneCmd = &cobra.Command{
 		// load DB
 		database := loadDb()
 
-		// read current day in english
-		day := time.Now().Weekday().String()
-
-		// find in database.week[day] project slug
-		projectSlug, ok := database.Week[day]
-		if !ok {
-			fmt.Println("No project for today.")
+		// read current focus
+		currentFocus := database.Today
+		if currentFocus.Task == "" {
+			fmt.Println("No focus defined for today.")
 			return
 		}
 
-		// display project and next task
-		project, ok := database.Projects[projectSlug]
-		if !ok {
-			fmt.Println("Project not found.")
-			return
-		}
+		fmt.Printf("Current: %s → %s", currentFocus.ProjectId, currentFocus.Task)
 
-		fmt.Println("📅", day)
-		fmt.Println("🎯 ", projectSlug, "→", project.NextTask)
-
-		prompt := promptui.Select{
-			Label: "Is is done?",
-			Items: []string{"done", "skipped"},
-		}
-
-		_, result, err := prompt.Run()
-		if err != nil {
-			fmt.Println("Failed to determine status:", err)
-		}
-
-		// archive task
-		database.History = append(database.History, db.ProjectLog{
-			ProjectId: projectSlug,
-			Task:      project.NextTask,
+		// prompt focus status
+		logEntry := db.ProjectLog{
+			ProjectId: currentFocus.ProjectId,
+			Task:      currentFocus.Task,
 			Date:      time.Now().Format("2006-01-02"),
-			Status:    result,
-		})
+			Status:    "done",
+		}
+		prompt := promptui.Select{
+			Label: "What's the status of your focus?",
+			Items: []string{"done", "skipped", "blocked"},
+		}
 
-		if result == "done" {
+		_, status, err := prompt.Run()
+		if err != nil {
+			fmt.Println("❌ Error gettting focus status:", err)
+			return
+		}
+
+		if status == "blocked" {
+			// prompt for reason
 			prompt := promptui.Prompt{
-				Label: "What is the next task?",
+				Label: "Why?",
 			}
 
-			result, err := prompt.Run()
+			reason, err := prompt.Run()
 			if err != nil {
-				fmt.Println("Failed to determine next task:", err)
+				fmt.Println("❌ Error gettting focus reason:", err)
 				return
 			}
 
-			project.NextTask = result
-			database.Projects[projectSlug] = project
+			logEntry.Reason = reason
 		}
 
-		err = db.Save(database)
+		logEntry.Status = status
+
+		// log history
+		database.History = append(database.History, logEntry)
+
+		// lookup next most prioritized task
+		nextProject, err := findNextMostImportantProject(database, currentFocus.ProjectId)
+
 		if err != nil {
-			fmt.Println("Failed to save database:", err)
+			slugs := getActiveProjectsSlugs(database)
+
+			prompt := promptui.Select{
+				Label: "What do you want to focus on next?",
+				Items: slugs,
+			}
+			_, choice, err := prompt.Run()
+			if err != nil {
+				fmt.Println("❌ Error getting project:", err)
+				return
+			}
+
+			project := database.Projects[choice]
+
+			if project.NextTask == "" {
+				task, err := promptNextTask(project.Slug)
+				if err != nil {
+					fmt.Println("❌ Error getting next task:", err)
+					return
+				}
+
+				project.NextTask = task
+			}
+
+			database.Today = db.Today{ProjectId: project.Slug, Task: project.NextTask}
+		} else {
+			if nextProject.NextTask == "" {
+				task, err := promptNextTask(nextProject.Slug)
+
+				if err != nil {
+					fmt.Println("❌ Error getting next task:", err)
+					return
+				}
+
+				database.Today = db.Today{ProjectId: nextProject.Slug, Task: task}
+			} else {
+				database.Today = db.Today{ProjectId: nextProject.Slug, Task: nextProject.NextTask}
+			}
 		}
 
-		fmt.Println("Done.")
+		// commit changes to DB
+		db.Save(database)
 	},
 }
 

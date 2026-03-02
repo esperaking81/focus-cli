@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/spf13/cobra"
 )
@@ -14,25 +13,15 @@ var todayCmd = &cobra.Command{
 		// load DB
 		database := loadDb()
 
-		// read current day in english
-		day := time.Now().Weekday().String()
+		// Get today's focus
+		today := database.Today
 
-		// find in database.week[day] project slug
-		projectSlug, ok := database.Week[day]
-		if !ok {
-			fmt.Println("No project for today.")
+		if today.ProjectId == "" || today.Task == "" {
+			fmt.Println("⚠️ Set today's focus.")
 			return
 		}
 
-		// display project and next task
-		project, ok := database.Projects[projectSlug]
-		if !ok {
-			fmt.Println("Project not found.")
-			return
-		}
-
-		fmt.Println("📅", day)
-		fmt.Println("🎯 ", projectSlug, "→", project.NextTask)
+		fmt.Println("🎯 ", today.ProjectId, "⋅", today.Task)
 	},
 }
 
